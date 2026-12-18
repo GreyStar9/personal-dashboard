@@ -1,0 +1,21 @@
+{% load static %}
+<!doctype html>
+<html lang='ru'>
+<head>
+  <meta charset='utf-8'>
+  <meta name='viewport' content='width=device-width, initial-scale=1'>
+  <title>Личный кабинет</title>
+  <link rel='stylesheet' href='{% static "dashboard/css/style.css" %}'>
+</head>
+<body>
+  <header class='topbar'>
+    <div class='brand'>🌿 Мой день</div>
+    <div class='today'>{{ today|date:'l, d E Y' }}</div>
+  </header>
+  <main class='container'>
+    {% block content %}{% endblock %}
+  </main>
+  <footer class='foot'><small>Гороскоп, Таро и кубик — развлекательные элементы.</small></footer>
+  <script src='{% static "dashboard/js/main.js" %}' defer></script>
+</body>
+</html>

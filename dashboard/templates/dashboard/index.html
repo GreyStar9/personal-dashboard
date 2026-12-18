@@ -1,0 +1,132 @@
+{% extends 'dashboard/base.html' %}
+{% block content %}
+<section class='tile tile-profile'>
+  <h2>👤 Профиль</h2>
+  {% if profile.birth_date %}
+    <div class='profile-card'>
+      <div class='zodiac'><div class='zodiac-symbol'>{{ zodiac.symbol }}</div><div><div class='zodiac-name'>{{ zodiac.name }}</div><div class='zodiac-meta'>стихия: {{ zodiac.element }}</div></div></div>
+      <div class='profile-stats'><div><b>{{ age }}</b> <span>лет</span></div><div><b>{{ profile.birth_date|date:'d.m.Y' }}</b> <span>дата рождения</span></div></div>
+    </div>
+  {% else %}
+    <p class='muted'>Укажите дату рождения и интересы.</p>
+  {% endif %}
+  <form method='post' action='{% url "profile_save" %}' class='profile-form'>
+    {% csrf_token %}
+    <label>Дата рождения <input type='date' name='birth_date' value='{{ profile_form.birth_date.value|default_if_none:"" }}'></label>
+    {% if profile_form.birth_date.errors %}<div class='err'>{{ profile_form.birth_date.errors.0 }}</div>{% endif %}
+    <div class='interests'>
+      <div>Интересы:</div>
+      {% for code, label in profile_form.fields.interests.choices %}
+        <label class='chip {% if code in profile.interests %}active{% endif %}'><input type='checkbox' name='interests' value='{{ code }}' {% if code in profile.interests %}checked{% endif %}> {{ label }}</label>
+      {% endfor %}
+    </div>
+    <button type='submit' class='btn primary'>Сохранить профиль</button>
+  </form>
+</section>
+
+<section class='tile tile-calendar'>
+  <h2>📅 Календарь</h2>
+  <div class='week'>
+    {% for d in week_days %}
+      <a href='?date={{ d.iso }}' class='day {% if d.is_today %}today{% endif %} {% if d.is_selected %}selected{% endif %}'>
+        <span class='dow'>{{ d.date|date:'D' }}</span><span class='dnum'>{{ d.date.day }}</span>
+      </a>
+    {% endfor %}
+  </div>
+  <div class='selected-date'>Выбрано: <b>{{ selected|date:'d.m.Y' }}</b> {% if selected != today %}<a href='?'>сегодня</a>{% endif %}</div>
+</section>
+
+<section class='tile tile-habits'>
+  <h2>✅ Привычки <small class='muted'>на {{ selected|date:'d.m' }}</small></h2>
+  {% if habits %}
+    <ul class='habit-list'>
+      {% for h in habits %}
+        <li class='habit {% if h.id in logs %}done{% endif %}'>
+          <form method='post' action='{% url "habit_toggle" %}' class='habit-toggle'>
+            {% csrf_token %}
+            <input type='hidden' name='habit_id' value='{{ h.id }}'>
+            <input type='hidden' name='date' value='{{ selected.isoformat }}'>
+            <button type='submit' class='habit-btn'><span class='habit-icon'>{{ h.icon }}</span><span class='habit-title'>{{ h.title }}</span><span class='habit-check'>{% if h.id in logs %}✔{% else %}○{% endif %}</span></button>
+          </form>
+          <form method='post' action='{% url "habit_delete" h.id %}' class='habit-del'><button type='submit' title='Удалить'>×</button></form>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class='muted'>Привычек пока нет.</p>
+  {% endif %}
+  <form method='post' action='{% url "habit_create" %}' class='habit-add'>
+    {% csrf_token %}
+    <input name='icon' maxlength='2' placeholder='✨' value='{{ habit_form.icon.value|default:"✨" }}'>
+    <input name='title' placeholder='Название привычки' required>
+    <button type='submit' class='btn'>Добавить</button>
+  </form>
+</section>
+
+<section class='tile tile-fun'>
+  <h2>🔮 Развлечения <small class='muted'>(не претендуют на истину)</small></h2>
+  <div class='fun-grid'>
+    <div class='fun-card'>
+      <h3>Гороскоп на {{ selected|date:'d.m' }}</h3>
+      {% if horoscope %}<p>«{{ horoscope }}»</p><small class='muted'>Развлекательный текст для знака {{ zodiac.name }}.</small>
+      {% else %}<p class='muted'>Укажите дату рождения в профиле.</p>{% endif %}
+    </div>
+    <div class='fun-card'>
+      <h3>Карта Таро</h3>
+      {% if tarot %}
+        <div class='tarot-card {% if tarot.reversed %}reversed{% endif %}'>
+          <div class='tarot-name'>{{ tarot.name }}</div><div class='tarot-meaning'>{{ tarot.meaning }}</div>
+          {% if tarot.reversed %}<div class='tarot-rev'>(перевёрнута)</div>{% endif %}
+        </div>
+      {% else %}<p class='muted'>Нажмите, чтобы вытянуть карту.</p>{% endif %}
+      <form method='post' action='{% url "tarot_draw" %}'><button class='btn' type='submit'>🎴 Вытянуть карту</button></form>
+      <small class='muted'>Можно тянуть сколько угодно раз.</small>
+    </div>
+    <div class='fun-card'>
+      <h3>Кубик</h3>
+      {% if dice_history %}
+        <div class='dice-row'>{% for d in dice_history %}<span class='dice {% if forloop.first %}last{% endif %}'>{{ d.value }}</span>{% endfor %}</div>
+      {% else %}<p class='muted'>История бросков появится здесь.</p>{% endif %}
+      <form method='post' action='{% url "dice_roll" %}'><button class='btn' type='submit'>🎲 Бросить</button></form>
+      <small class='muted'>Храним последние 10 бросков в сессии.</small>
+    </div>
+  </div>
+</section>
+
+<section class='tile tile-news'>
+  <div class='news-head'>
+    <h2>📰 Новости</h2>
+    <div class='news-actions'>
+      <form method='post' action='{% url "news_refresh" %}' class='inline'>{% csrf_token %}<button class='btn ghost' type='submit'>Обновить</button></form>
+      <form method='post' action='{% url "adaptation_reset" %}' class='inline'>{% csrf_token %}<button class='btn ghost' type='submit'>Сбросить адаптацию</button></form>
+    </div>
+  </div>
+  <div class='adaptation'>
+    <b>Подборка учитывает:</b>
+    {% if adaptation_info.interests %} интересы — {{ adaptation_info.interests|join:', ' }} {% else %} <span class='muted'>интересы не выбраны</span> {% endif %}
+    {% if adaptation_info.likes %} · лайки: {% for k,v in adaptation_info.likes.items %}{{ k }}{% if not forloop.last %}, {% endif %}{% endfor %} {% endif %}
+    {% if adaptation_info.dislikes %} · дизлайки: {% for k,v in adaptation_info.dislikes.items %}{{ k }}{% if not forloop.last %}, {% endif %}{% endfor %} {% endif %}
+  </div>
+  {% if news_errors %}
+    <div class='news-warn'>⚠ Не все источники удалось получить: <ul>{% for e in news_errors %}<li>{{ e }}</li>{% endfor %}</ul></div>
+  {% endif %}
+  {% if news %}
+    <div class='news-grid'>
+      {% for n in news %}
+        <article class='news-card'>
+          <div class='news-meta'><span class='news-cat'>{{ n.category }}</span><span class='news-src'>{{ n.source }}</span></div>
+          <h3><a href='{{ n.link }}' target='_blank' rel='noopener'>{{ n.title }}</a></h3>
+          {% if n.summary %}<p class='news-summary'>{{ n.summary }}</p>{% endif %}
+          {% if n.reasons %}<div class='news-why'>Почему: {{ n.reasons|join:' · ' }}</div>{% endif %}
+          <div class='news-react'>
+            <form method='post' action='{% url "news_react" %}' class='inline'>{% csrf_token %}<input type='hidden' name='news_id' value='{{ n.news_id }}'><input type='hidden' name='category' value='{{ n.category }}'><input type='hidden' name='kind' value='like'><button class='react like' title='Интересно'>👍</button></form>
+            <form method='post' action='{% url "news_react" %}' class='inline'>{% csrf_token %}<input type='hidden' name='news_id' value='{{ n.news_id }}'><input type='hidden' name='category' value='{{ n.category }}'><input type='hidden' name='kind' value='dislike'><button class='react dislike' title='Не интересно'>👎</button></form>
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class='empty'><p>Пока нет новостей. Проверьте подключение.</p></div>
+  {% endif %}
+</section>
+{% endblock %}
